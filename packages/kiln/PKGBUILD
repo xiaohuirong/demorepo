@@ -1,12 +1,12 @@
 # Maintainer: xiaohuirong
 pkgname=kiln
 pkgver=0.2.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Arch Linux build server with a web console, signed repositories and remote workers'
 arch=('x86_64' 'aarch64')
 url='https://github.com/xiaohuirong/kiln'
 license=('LicenseRef-Unspecified')
-depends=('glibc' 'gcc-libs' 'coreutils' 'git' 'libarchive' 'pacman' 'gnupg' 'tar' 'systemd')
+depends=('glibc' 'libgcc' 'coreutils' 'git' 'libarchive' 'pacman' 'gnupg' 'tar' 'systemd')
 makedepends=('rust')
 checkdepends=('python')
 optdepends=('bubblewrap: isolated builds with a prepared rootfs'
@@ -30,6 +30,7 @@ prepare() {
 build() {
     cd "$pkgname-$_commit"
     export CARGO_HOME="$srcdir/cargo-home"
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/usr/src/kiln"
     cargo build --release --frozen --jobs 2
 }
 
@@ -52,5 +53,15 @@ package() {
     install -Dm644 deploy/worker.toml "$pkgdir/usr/share/kiln/worker.toml.example"
     install -Dm644 README.md "$pkgdir/usr/share/doc/kiln/README.md"
     install -Dm644 demo.toml "$pkgdir/usr/share/kiln/demo.toml"
+    local notices="$pkgdir/usr/share/licenses/kiln" file crate
+    install -dm755 "$notices"
+    printf 'Kiln %s (%s)\n%s\n%s\n' "$pkgver" "$_commit" "$url" \
+        'This source revision specifies no project-wide license. Bundled dependencies have their own terms.' \
+        > "$notices/NOTICE"
+    for file in "$srcdir"/cargo-home/registry/src/*/*/{LICENSE*,COPYING*,NOTICE*}; do
+        [[ -f "$file" ]] || continue
+        crate=${file%/*}
+        install -Dm644 "$file" "$notices/dependencies/${crate##*/}/${file##*/}"
+    done
     cp -R examples "$pkgdir/usr/share/kiln/"
 }
