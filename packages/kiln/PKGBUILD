@@ -1,0 +1,56 @@
+# Maintainer: xiaohuirong
+pkgname=kiln
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Arch Linux build server with a web console, signed repositories and remote workers'
+arch=('x86_64' 'aarch64')
+url='https://github.com/xiaohuirong/kiln'
+license=('LicenseRef-Unspecified')
+depends=('glibc' 'gcc-libs' 'coreutils' 'git' 'libarchive' 'pacman' 'gnupg' 'tar' 'systemd')
+makedepends=('rust')
+checkdepends=('python')
+optdepends=('bubblewrap: isolated builds with a prepared rootfs'
+            'devtools: chroot builds without a configured rootfs'
+            'openssh: remote workers'
+            'nvchecker: upstream version checks'
+            'python: Lilac compatibility hooks'
+            'pacman-contrib: updpkgsums for compatibility hooks')
+backup=('etc/kiln/server.toml')
+options=('!lto' '!debug')
+_commit=a13a46c2e74f6cfcbff7e018dcf6556367c16d0d
+source=("$pkgname-$_commit.tar.gz::https://codeload.github.com/xiaohuirong/kiln/tar.gz/$_commit")
+sha256sums=('494f37d5bf17e9d3142ee3d39572f54756fdfc44599b7cc02b667d3f118e7b3a')
+
+prepare() {
+    cd "$pkgname-$_commit"
+    export CARGO_HOME="$srcdir/cargo-home"
+    CARGO_NET_RETRY=5 cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+}
+
+build() {
+    cd "$pkgname-$_commit"
+    export CARGO_HOME="$srcdir/cargo-home"
+    cargo build --release --frozen --jobs 2
+}
+
+check() {
+    cd "$pkgname-$_commit"
+    target/release/kiln scan demo.toml > "$srcdir/inventory.json"
+    grep -q '"name":"hello"' "$srcdir/inventory.json"
+    grep -q '"name":"base-demo"' "$srcdir/inventory.json"
+    mkdir -p target/debug
+    ln -sf ../release/kiln target/debug/kiln
+    python tests/git.py
+}
+
+package() {
+    cd "$pkgname-$_commit"
+    install -Dm755 target/release/kiln "$pkgdir/usr/bin/kiln"
+    install -Dm644 packaging/kiln.service "$pkgdir/usr/lib/systemd/system/kiln.service"
+    install -Dm644 packaging/kiln.sysusers "$pkgdir/usr/lib/sysusers.d/kiln.conf"
+    install -Dm644 packaging/server.toml "$pkgdir/etc/kiln/server.toml"
+    install -Dm644 deploy/worker.toml "$pkgdir/usr/share/kiln/worker.toml.example"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/kiln/README.md"
+    install -Dm644 demo.toml "$pkgdir/usr/share/kiln/demo.toml"
+    cp -R examples "$pkgdir/usr/share/kiln/"
+}
