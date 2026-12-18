@@ -1,0 +1,18 @@
+# Maintainer: Kiln demo maintainers
+pkgname=demo-lilac-consumer
+pkgver=1
+pkgrel=1
+pkgdesc='Check split package selection and isolated chroot dependencies'
+arch=(any)
+url='https://github.com/xiaohuirong/demorepo'
+license=(0BSD)
+makedepends=(demo-lilac-marker)
+
+check() {
+  test -f /usr/share/demo-lilac/marker
+  test ! -e /usr/share/demo-lilac/extra
+}
+
+package() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/demo-lilac/consumer"
+}

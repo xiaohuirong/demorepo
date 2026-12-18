@@ -18,3 +18,10 @@ Kiln 跟踪 main 分支的 packages 目录。除 Kiln 自身外，初始配方�
 ## 构建 Kiln
 
 [Kiln 源码](https://github.com/xiaohuirong/kiln) 的提交号和下载归档的 SHA-256 固定在 packages/kiln/PKGBUILD 中。更新时同时修改 _commit 和 sha256sums，按需调整 pkgver、pkgrel 及 lilac.yaml 的 manual。构建阶段使用 Cargo.lock 和离线模式，prepare 阶段需要联网。安装后默认使用本地归档示例，不自动启动服务或替换现有实例。
+
+## Lilac 兼容性演示
+
+- demo-lilac-trigger 模拟上游版本 2，在前置钩子里升级 pkgver，并产出两个分包。
+- demo-lilac-consumer 使用 lilac.py 递增 pkgrel，通过 repo_makedepends 只选择 marker 分包。check() 要求 marker 存在，且同批生成的 extra 分包未安装。
+- 启用 rebuild_dependents，并将两个包放入 compat，构建 trigger 后 Kiln 会根据 update_on_build 调度 consumer。兼容钩子需要 rootfs 和 mirror_dir。本演示只构建空文件，无需拉取第三方源码。
+- 「Lilac 兼容性」页可以查看生产仓库中其他模式的静态检查和离线回放结果。Git 和 AUR 写回仍需另行配置和验收。

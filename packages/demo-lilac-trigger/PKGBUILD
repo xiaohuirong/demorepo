@@ -1,0 +1,17 @@
+# Maintainer: Kiln demo maintainers
+pkgbase=demo-lilac-trigger
+pkgname=(demo-lilac-marker demo-lilac-extra)
+pkgver=1
+pkgrel=1
+pkgdesc='Small split package for Kiln compatibility tests'
+arch=(any)
+url='https://github.com/xiaohuirong/demorepo'
+license=(0BSD)
+
+package_demo-lilac-marker() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/demo-lilac/marker"
+}
+
+package_demo-lilac-extra() {
+  install -Dm644 /dev/null "$pkgdir/usr/share/demo-lilac/extra"
+}
