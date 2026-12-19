@@ -1,12 +1,12 @@
 # Maintainer: xiaohuirong
 pkgname=kiln
 pkgver=0.2.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Arch Linux build server with a web console, signed repositories and remote workers'
 arch=('x86_64' 'aarch64')
 url='https://github.com/xiaohuirong/kiln'
 license=('LicenseRef-Unspecified')
-depends=('glibc' 'libgcc' 'coreutils' 'git' 'libarchive' 'pacman' 'gnupg' 'tar' 'systemd')
+depends=('glibc' 'libgcc' 'coreutils' 'git' 'libarchive' 'pacman' 'gnupg' 'tar' 'systemd' 'sqlite')
 makedepends=('rust')
 checkdepends=('python')
 optdepends=('bubblewrap: isolated builds with a prepared rootfs'
@@ -31,7 +31,7 @@ build() {
     cd "$pkgname-$_commit"
     export CARGO_HOME="$srcdir/cargo-home"
     export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/usr/src/kiln"
-    cargo build --release --frozen
+    LIBSQLITE3_SYS_USE_PKG_CONFIG=1 cargo build --release --frozen
 }
 
 check() {
