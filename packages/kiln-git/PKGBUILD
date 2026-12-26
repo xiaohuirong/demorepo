@@ -1,0 +1,155 @@
+# Maintainer: xiaohuirong
+pkgbase=kiln-git
+pkgname=('kiln-git' 'kiln-builder-git' 'kiln-worker-git' 'kilnc-git')
+pkgver=0.2.0.r0.g0000000
+pkgrel=1
+arch=('x86_64' 'aarch64')
+url='https://github.com/xiaohuirong/kiln'
+license=('LicenseRef-Unspecified')
+makedepends=('git' 'rust' 'pkgconf' 'sqlite')
+checkdepends=('python' 'libarchive')
+options=('!lto' '!debug')
+source=('kiln::git+https://github.com/xiaohuirong/kiln.git')
+sha256sums=('SKIP')
+
+pkgver() {
+    cd kiln
+    local ver
+    ver=$(sed -nE 's/^version = "([^"]+)"/\1/p' Cargo.toml | head -n1)
+    printf '%s.r%s.g%s' "${ver:-0.2.0}" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+    cd kiln
+    export CARGO_HOME="$srcdir/cargo-home"
+    CARGO_NET_RETRY=5 cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+}
+
+build() {
+    cd kiln
+    export CARGO_HOME="$srcdir/cargo-home"
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/usr/src/kiln"
+    LIBSQLITE3_SYS_USE_PKG_CONFIG=1 cargo build --release --frozen
+}
+
+check() {
+    cd kiln
+    target/release/kiln scan demo.toml > "$srcdir/inventory.json"
+    grep -q '"name":"hello"' "$srcdir/inventory.json"
+    grep -q '"name":"base-demo"' "$srcdir/inventory.json"
+    mkdir -p target/debug
+    ln -sf ../release/kiln target/debug/kiln
+    ln -sf ../release/kilnd target/debug/kilnd
+    ln -sf ../release/kilnc target/debug/kilnc
+    python tests/git.py
+}
+
+_install_licenses() {
+    local pkg="$1"
+    local notices="$pkgdir/usr/share/licenses/$pkg" file crate
+    install -dm755 "$notices"
+    printf 'Kiln %s\n%s\n%s\n' "$pkgver" "$url" \
+        'This source revision specifies no project-wide license. Bundled dependencies have their own terms.' \
+        > "$notices/NOTICE"
+    for file in "$srcdir"/cargo-home/registry/src/*/*/{LICENSE*,COPYING*,NOTICE*}; do
+        [[ -f "$file" ]] || continue
+        crate=${file%/*}
+        install -Dm644 "$file" "$notices/dependencies/${crate##*/}/${file##*/}"
+    done
+}
+
+package_kiln-git() {
+    pkgdesc='Arch Linux CI/build controller with WebUI, MCP server, and signed pacman repositories'
+    depends=('glibc' 'libgcc' 'sqlite' 'coreutils' 'util-linux' 'git' 'libarchive' 'pacman' 'gnupg' 'curl' 'tar' 'systemd')
+    optdepends=('kiln-builder-git: standalone builder queue daemon (kilnd)'
+                'kiln-worker-git: local clean-chroot or QEMU-user build worker'
+                'kilnc-git: CLI client for kilnd'
+                'bubblewrap: sandbox recipe preparation and isolated builds'
+                'nvchecker: upstream version checks'
+                'python: Lilac compatibility hooks'
+                'pacman-contrib: updpkgsums for compatibility hooks'
+                'openssh: remote SSH workers'
+                'nginx: reverse proxy for WebUI and signed mirror')
+    provides=('kiln')
+    conflicts=('kiln')
+    backup=('etc/kiln/server.toml')
+
+    cd kiln
+    install -Dm755 target/release/kiln "$pkgdir/usr/bin/kiln"
+    install -Dm644 packaging/kiln.service "$pkgdir/usr/lib/systemd/system/kiln.service"
+    install -Dm644 packaging/kiln.sysusers "$pkgdir/usr/lib/sysusers.d/kiln.conf"
+    install -Dm644 packaging/kiln.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/kiln.conf"
+    install -Dm640 packaging/server.toml "$pkgdir/etc/kiln/server.toml"
+    install -Dm644 deploy/worker.toml "$pkgdir/usr/share/kiln/worker.toml.example"
+    install -Dm644 demo.toml "$pkgdir/usr/share/kiln/demo.toml"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/kiln/README.md"
+    cp -R docs "$pkgdir/usr/share/doc/kiln/"
+    cp -R examples "$pkgdir/usr/share/kiln/"
+    _install_licenses "$pkgname"
+}
+
+package_kiln-builder-git() {
+    pkgdesc='Standalone Kiln builder queue & distributed worker coordinator daemon (kilnd)'
+    depends=('glibc' 'libgcc' 'sqlite' 'coreutils' 'util-linux' 'git' 'libarchive' 'curl' 'tar' 'systemd')
+    optdepends=('kiln-worker-git: local or remote clean-chroot / agent workers'
+                'kilnc-git: command-line client to submit jobs and inspect logs'
+                'kiln-git: repository controller, WebUI, and signed pacman publisher')
+    provides=('kiln-builder')
+    conflicts=('kiln-builder')
+    backup=('etc/kiln-builder/server.toml')
+
+    cd kiln
+    install -Dm755 target/release/kilnd "$pkgdir/usr/bin/kilnd"
+    install -Dm644 packaging/kiln-builder.service "$pkgdir/usr/lib/systemd/system/kiln-builder.service"
+    install -Dm644 packaging/kiln-builder.sysusers "$pkgdir/usr/lib/sysusers.d/kiln-builder.conf"
+    install -Dm644 packaging/kiln-builder.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/kiln-builder.conf"
+    install -Dm644 packaging/kiln-builder.toml "$pkgdir/etc/kiln-builder/server.toml"
+    _install_licenses "$pkgname"
+}
+
+package_kiln-worker-git() {
+    pkgdesc='Kiln clean-chroot, QEMU-user, and distributed pull-agent build worker node'
+    depends=("kiln-builder-git=$pkgver-$pkgrel" 'devtools' 'sudo' 'pacman' 'bubblewrap' 'curl' 'util-linux' 'coreutils' 'tar' 'libarchive' 'git' 'bash' 'systemd')
+    optdepends=('qemu-user-static-binfmt: cross-build aarch64 packages on x86_64 hosts'
+                'arch-install-scripts: bootstrap clean chroots with pacstrap'
+                'openssh: SSH tunnel worker mode')
+    provides=('kiln-worker')
+    conflicts=('kiln-worker')
+    backup=('etc/kiln/native.toml'
+            'etc/kiln/agent.toml'
+            'etc/kiln/qemu-user.toml'
+            'etc/kiln/arm-pacman.conf')
+
+    cd kiln
+    install -Dm644 packaging/kiln-worker.sysusers "$pkgdir/usr/lib/sysusers.d/kiln-worker.conf"
+    install -Dm644 packaging/kiln-worker.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/kiln-worker.conf"
+    install -dm750 "$pkgdir/etc/sudoers.d"
+    install -Dm440 packaging/kiln-worker.sudoers "$pkgdir/etc/sudoers.d/kiln-worker"
+    install -Dm644 packaging/kiln-native.service "$pkgdir/usr/lib/systemd/system/kiln-native.service"
+    install -Dm644 packaging/kiln-native@.service "$pkgdir/usr/lib/systemd/system/kiln-native@.service"
+    install -Dm644 packaging/kiln-qemu-user.service "$pkgdir/usr/lib/systemd/system/kiln-qemu-user.service"
+    install -Dm644 packaging/kiln-qemu-user@.service "$pkgdir/usr/lib/systemd/system/kiln-qemu-user@.service"
+    install -Dm644 packaging/kiln-agent.service "$pkgdir/usr/lib/systemd/system/kiln-agent.service"
+    install -Dm644 packaging/kiln-agent@.service "$pkgdir/usr/lib/systemd/system/kiln-agent@.service"
+    install -Dm644 packaging/native.toml "$pkgdir/etc/kiln/native.toml"
+    install -Dm644 packaging/agent.toml "$pkgdir/etc/kiln/agent.toml"
+    install -Dm644 packaging/qemu-user.toml "$pkgdir/etc/kiln/qemu-user.toml"
+    install -Dm644 deploy/native/arm-pacman.conf "$pkgdir/etc/kiln/arm-pacman.conf"
+    install -Dm755 deploy/native/qemu-user/arch-nspawn "$pkgdir/usr/lib/kiln/qemu-user/arch-nspawn"
+    install -Dm755 deploy/native/qemu-user/prepare-build "$pkgdir/usr/lib/kiln/qemu-user/prepare-build"
+    install -Dm755 deploy/native/ssh-worker "$pkgdir/usr/lib/kiln/ssh-worker"
+    _install_licenses "$pkgname"
+}
+
+package_kilnc-git() {
+    pkgdesc='Command-line client for submitting and inspecting Kiln builder jobs'
+    depends=('glibc' 'libgcc' 'sqlite' 'curl' 'coreutils' 'bubblewrap' 'bash')
+    provides=('kilnc')
+    conflicts=('kilnc')
+    backup=('etc/kiln-builder/client.toml')
+
+    cd kiln
+    install -Dm755 target/release/kilnc "$pkgdir/usr/bin/kilnc"
+    install -Dm644 packaging/client.toml "$pkgdir/etc/kiln-builder/client.toml"
+    _install_licenses "$pkgname"
+}
