@@ -1,7 +1,7 @@
 # Maintainer: xiaohuirong
 pkgbase=kiln-git
 pkgname=('kiln-git' 'kiln-builder-git' 'kiln-worker-git' 'kilnc-git')
-pkgver=0.2.0.r0.g0000000
+pkgver=0.2.0.r31.g587dd29
 pkgrel=1
 arch=('x86_64' 'aarch64')
 url='https://github.com/xiaohuirong/kiln'
