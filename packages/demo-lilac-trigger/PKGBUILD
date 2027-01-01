@@ -1,7 +1,7 @@
 # Maintainer: Kiln demo maintainers
 pkgbase=demo-lilac-trigger
 pkgname=(demo-lilac-marker demo-lilac-extra)
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc='Small split package for Kiln compatibility tests'
 arch=(any)
