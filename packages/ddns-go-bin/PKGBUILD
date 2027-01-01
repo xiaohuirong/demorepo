@@ -1,6 +1,6 @@
 _pkgname=ddns-go
 pkgname=${_pkgname}-bin
-pkgver=6.17.7
+pkgver=7.0.10
 pkgrel=1
 pkgdesc='A simple, easy-to-use ddns service optimized for Chinese Mainland users'
 license=('MIT')
@@ -13,8 +13,8 @@ source_x86_64=("https://github.com/jeessy2/${_pkgname}/releases/download/v${pkgv
 source_aarch64=("https://github.com/jeessy2/${_pkgname}/releases/download/v${pkgver}/${_pkgname}_${pkgver}_linux_arm64.tar.gz")
 sha256sums=('4a8086b2ef19c1c2f9c60f7cae5b852e6ce4a28a11709065f5099f001f8b6934'
             'e0279e548c66c0ff55b9a00e8dac834accafa4734b71891c3c63abdd93d9c97b')
-sha256sums_x86_64=('b1f88532c60f4e94f973eaf4d56b92a030f4c97fb98f146f8c591d55ad6ec118')
-sha256sums_aarch64=('c65deb2cee0b39f0c6fd2659ee878682189fea79fc66523a621efb6270d66059')
+sha256sums_x86_64=('545fe78975e2fb470a7246d8725a43f3e486c87e57ed007f6e1dda7617122823')
+sha256sums_aarch64=('873345d9420f7809fe9263b4d0588221c2a41edc9b2a11b200f00bdbdd41de77')
 install=ddns-go.install
  
 package() {
